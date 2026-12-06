@@ -627,27 +627,28 @@ private:
 
 public:
   template<typename U = MatrixType>
-  typename std::enable_if<!use_product_cache<U, A, W, M, F>::value>::type run()
+  void run()
   {
-    // There is room for speed improvement by switching at runtime in function of the
-    // matrices sizes, in particular for M = GENERAL, it seems that lazy product is
-    // faster for small matrices (but slower for bigger ones)
-    this->assign(to_, this->cache(this->applyWeightMult(this->applyMatrixMult(this->from()))));
-  }
-
-  template<typename U = MatrixType>
-  typename std::enable_if<use_product_cache<U, A, W, M, F>::value && !use_assign_cache<U, A, W, M, F>::value>::type run()
-  {
-    this->applyMatrixMultCached(this->cache(), this->from());
-    this->assign(to_, this->applyWeightMult(this->cache()));
-  }
-
-  template<typename U = MatrixType>
-  typename std::enable_if<use_product_cache<U, A, W, M, F>::value && use_assign_cache<U, A, W, M, F>::value>::type run()
-  {
-    this->applyMatrixMultCached(this->cache(), this->from());
-    this->cache() = this->applyWeightMult(this->cache());
-    this->assign(to_, this->cache());
+    if constexpr(!use_product_cache<U, A, W, M, F>::value)
+    {
+      // There is room for speed improvement by switching at runtime in function of the
+      // matrices sizes, in particular for M = GENERAL, it seems that lazy product is
+      // faster for small matrices (but slower for bigger ones)
+      this->assign(to_, this->cache(this->applyWeightMult(this->applyMatrixMult(this->from()))));
+    }
+    else
+    {
+      this->applyMatrixMultCached(this->cache(), this->from());
+      if constexpr(use_assign_cache<U, A, W, M, F>::value)
+      {
+        this->cache() = this->applyWeightMult(this->cache());
+        this->assign(to_, this->cache());
+      }
+      else
+      {
+        this->assign(to_, this->applyWeightMult(this->cache()));
+      }
+    }
   }
 
   void to(const Eigen::Ref<MatrixType> & to)
